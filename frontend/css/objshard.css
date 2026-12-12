@@ -120,3 +120,16 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
   .os-top { justify-content: flex-start; }
   .os-top button { margin-left: 0; }
 }
+.gate-object {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+}
+.gate-object ul.gate-missing {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: #9f1239;
+}
+.gate-object ul.gate-missing li { margin: 2px 0; }

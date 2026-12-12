@@ -35,6 +35,7 @@
         <label>对象键<input name="object_key" type="text" required /></label>
         <label>标称片长<input name="part_size" type="number" step="any" required /></label>
         <label>声明片数<input name="declared_parts" type="number" step="any" required /></label>
+        <label>有效令牌<input name="session_token" type="text" placeholder="留空表示令牌未齐" /></label>
         <label>状态<select name="status"><option value="草稿">草稿</option><option value="进行中">进行中</option><option value="待核">待核</option><option value="已核对">已核对</option><option value="待合并">待合并</option><option value="已合并">已合并</option><option value="已过期">已过期</option><option value="已中止">已中止</option><option value="缺口">缺口</option><option value="摘要不符">摘要不符</option><option value="尺寸越界">尺寸越界</option><option value="已完成">已完成</option><option value="已签发">已签发</option><option value="待出站">待出站</option><option value="策略生效">策略生效</option><option value="观察中">观察中</option></select></label>
         <label>备注<input name="note" /></label>
         <button type="submit">提交写入</button>
@@ -63,6 +64,10 @@
       <label>探测体<textarea id="probe-json" rows="4" placeholder='{"parts":[{"part_number":1,"hex":"6162636465663738"}],"abort_days":3,"expire_days":30,"age_days":1,"incomplete":false}'></textarea></label>
       <button type="button" id="btn-probe">跑完整性探测</button>
       <pre id="probe-out" class="mono"></pre>
+    </section>
+    <section class="card">
+      <h2>三项齐套门禁（会话令牌 · 组合摘要 · 字节流合并）</h2>
+      <div id="credential-gate" class="muted">加载中…</div>
     </section>
     <section class="card">
       <h2>阻断队列</h2>

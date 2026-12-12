@@ -29,6 +29,8 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", "草稿")
     data.setdefault("note", "")
+    data.setdefault("session_token", "")
+    data["session_token"] = str(data.get("session_token") or "").strip()
     for key in ['session_no', 'bucket_code', 'object_key', 'part_size', 'declared_parts']:
         if data.get(key) in (None, ""):
             raise ValueError(f"{key}不能为空")
@@ -41,7 +43,7 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
-    cols = ['session_no', 'bucket_code', 'object_key', 'part_size', 'declared_parts', 'status', 'note', 'actor', 'created_at', 'updated_at']
+    cols = ['session_no', 'bucket_code', 'object_key', 'part_size', 'declared_parts', 'session_token', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(col) for col in cols]
     placeholders = ", ".join("?" for _ in cols)
     with connect() as conn:

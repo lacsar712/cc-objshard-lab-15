@@ -9,6 +9,7 @@
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
     const chk = await OS.get(api + "/checks");
     document.getElementById("checks-box").textContent = "已跑 " + chk.checks + " 项核对\n" + (chk.sample || []).join("\n");
+    await OS.renderCredentialGate(document.getElementById("credential-gate"));
   }
   function bind() {
     OS.wireChrome();

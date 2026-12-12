@@ -46,12 +46,17 @@ def seed_data() -> None:
                 [*row, ts, ts],
             )
         conn.execute(
-            "INSERT INTO shard_session(session_no, bucket_code, object_key, part_size, declared_parts, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            ["SES-OK", "BKT-HOT", "reports/2026/daily.bin", float(19), 2.0, "进行中", "种子：两片齐全", "seeder", ts, ts],
+            "INSERT INTO shard_session(session_no, bucket_code, object_key, part_size, declared_parts, session_token, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            ["SES-OK", "BKT-HOT", "reports/2026/daily.bin", float(19), 2.0, "TOK-SES-OK-2026", "进行中", "种子：两片齐全", "seeder", ts, ts],
         )
         conn.execute(
-            "INSERT INTO shard_session(session_no, bucket_code, object_key, part_size, declared_parts, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            ["SES-GAP", "BKT-GAP", "reports/2026/gap.bin", 8.0, 3.0, "缺口", "种子：序号跳号", "seeder", ts, ts],
+            "INSERT INTO shard_session(session_no, bucket_code, object_key, part_size, declared_parts, session_token, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            ["SES-GAP", "BKT-GAP", "reports/2026/gap.bin", 8.0, 3.0, "", "缺口", "种子：序号跳号", "seeder", ts, ts],
+        )
+        # 缺项对象 OBJ-TRI：有效令牌、组合摘要、字节流合并三道凭证全部为空，出站必须拒签
+        conn.execute(
+            "INSERT INTO shard_session(session_no, bucket_code, object_key, part_size, declared_parts, session_token, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            ["SES-TRI", "BKT-GAP", "reports/2026/OBJ-TRI.bin", 8.0, 2.0, "", "缺口", "种子：OBJ-TRI 三项凭证全缺", "seeder", ts, ts],
         )
         conn.execute(
             "INSERT INTO shard_part(part_no, session_no, byte_len, body_md5, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -77,9 +82,19 @@ def seed_data() -> None:
             "INSERT INTO etag_chain(chain_no, session_no, part_count, composite_etag, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
             ["ET-GAP", "SES-GAP", 2.0, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-9", "摘要不符", "种子：后缀片数对不上", "seeder", ts, ts],
         )
+        # OBJ-TRI 的 ETag 链：二进制组合摘要留空，核验队列不得算作齐套
+        conn.execute(
+            "INSERT INTO etag_chain(chain_no, session_no, part_count, composite_etag, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            ["ET-TRI", "SES-TRI", 0.0, "", "缺口", "种子：OBJ-TRI 组合摘要为空", "seeder", ts, ts],
+        )
         conn.execute(
             "INSERT INTO merge_complete(merge_no, chain_no, object_etag, merged_bytes, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
             ["MRG-OK", "ET-OK", "3140d96e4fb7e14a804bf633b6dac118-2", float(40), "待出站", "种子：已合并待出站", "seeder", ts, ts],
+        )
+        # OBJ-TRI 的合并完成卡：字节流合并记录留空，未收口
+        conn.execute(
+            "INSERT INTO merge_complete(merge_no, chain_no, object_etag, merged_bytes, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            ["MRG-TRI", "ET-TRI", "", 0.0, "缺口", "种子：OBJ-TRI 字节流合并记录为空", "seeder", ts, ts],
         )
         conn.execute(
             "INSERT INTO lifecycle_policy(policy_no, bucket_code, abort_days, expire_days, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",

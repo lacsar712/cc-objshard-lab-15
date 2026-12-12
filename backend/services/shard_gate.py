@@ -31,11 +31,13 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             detail += " · 引用=" + ref
         checks.append({"title": key, "ok": ok, "detail": detail})
     from services.rules import rules_bundle
+    from services.credential_gate import gate_bundle
 
     return {
         "ref": ref,
         "pages": out,
         "rules": rules_bundle(),
+        "credential_gate": gate_bundle(ref),
         "readiness": {"summary_zh": "分片完整性链齐套概览", "checks": checks},
     }
 
@@ -114,6 +116,18 @@ def triage() -> dict[str, Any]:
     for entry in all_rule_entries():
         if entry.get("status") in {"草稿", "缺口", "失败"}:
             items.append({"kind": "规则提示", "ref": entry["slug"], "text": entry["hint"]})
+    # 三项齐套门禁：每个缺项对象按缺失环节逐条入队，四页阻断队列看到同一明细
+    from services.credential_gate import gate_bundle
+
+    for obj in gate_bundle().get("blocked", []):
+        for miss in obj.get("missing", []):
+            items.append(
+                {
+                    "kind": "出站门禁",
+                    "ref": obj.get("object_key") or obj.get("session_no") or "未知对象",
+                    "text": miss.get("detail") or "",
+                }
+            )
     return {"count": len(items), "items": items}
 
 

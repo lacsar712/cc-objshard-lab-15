@@ -2,9 +2,11 @@
 """对象分片完整性台 · 出站签发。"""
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from db import audit, connect, now_iso
+from services.credential_gate import SIGN_LOCK, gate_bundle, gate_for_merge, reject_text
 from services.policy import validate_status
 
 _NUM = ()
@@ -38,20 +40,38 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
                 data[key] = float(data[key])
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{key}须为数字") from exc
-    data["created_at"] = now_iso()
-    data["updated_at"] = now_iso()
-    data["actor"] = actor or "system"
-    cols = ['sign_no', 'merge_no', 'signer', 'ticket', 'status', 'note', 'actor', 'created_at', 'updated_at']
-    values = [data.get(col) for col in cols]
-    placeholders = ", ".join("?" for _ in cols)
-    with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO outbound_sign (" + ", ".join(cols) + ") VALUES (" + placeholders + ")",
-            values,
-        )
-        conn.commit()
-        item_id = int(cur.lastrowid)
-    audit("outbound_sign", item_id, "create", "出站签发写入", actor)
+
+    # 三项齐套聚合门禁：互斥区内完成“判定 + 落库”，并发抢票只会有一路通过
+    with SIGN_LOCK:
+        gate = gate_for_merge(str(data.get("merge_no") or ""))
+        if not gate.get("ready"):
+            reason = reject_text(gate)
+            audit(
+                "outbound_sign",
+                0,
+                "gate_block",
+                reason + "｜拒绝对象=" + str(gate.get("object_key") or gate.get("merge_no") or ""),
+                actor,
+            )
+            raise ValueError(reason)
+        data["created_at"] = now_iso()
+        data["updated_at"] = now_iso()
+        data["actor"] = actor or "system"
+        cols = ['sign_no', 'merge_no', 'signer', 'ticket', 'status', 'note', 'actor', 'created_at', 'updated_at']
+        values = [data.get(col) for col in cols]
+        placeholders = ", ".join("?" for _ in cols)
+        try:
+            with connect() as conn:
+                cur = conn.execute(
+                    "INSERT INTO outbound_sign (" + ", ".join(cols) + ") VALUES (" + placeholders + ")",
+                    values,
+                )
+                conn.commit()
+                item_id = int(cur.lastrowid)
+        except sqlite3.IntegrityError as exc:
+            # 唯一索引兜底：互斥锁之外的极端竞态/重复主行一律拒绝，绝不双写
+            raise ValueError("出站票主行已存在，禁止重复开票") from exc
+    audit("outbound_sign", item_id, "create", "三项齐套门禁通过，出站签发写入", actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
@@ -98,6 +118,7 @@ def duty_checks() -> list[str]:
 
 def page_bundle() -> dict[str, Any]:
     rows = duty_checks()
+    gate = gate_bundle()
     return {
         "service": "releases_svc",
         "title": "出站签发",
@@ -107,6 +128,7 @@ def page_bundle() -> dict[str, Any]:
         "sample": rows[:3],
         "note": "出站签发承接对象分片主链，下游联读走完整性门闩。",
         "key_field": "sign_no",
+        "credential_gate": gate,
     }
 
 def rels_check_01() -> str:

@@ -123,6 +123,14 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return _finish(json_bytes({"error": "未登录"}, 401))
         return _finish(json_bytes(gate.board()))
+    if method == "GET" and path == "/api/gate/credentials":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _finish(json_bytes({"error": "未登录"}, 401))
+        from services.credential_gate import gate_bundle
+
+        return _finish(json_bytes(gate_bundle(req.query.get("ref") or "")))
     if method == "POST" and path == "/api/gate/probe":
         try:
             require_login(req)

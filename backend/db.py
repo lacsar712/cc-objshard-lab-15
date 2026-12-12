@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS shard_session(
   object_key TEXT NOT NULL,
   part_size REAL NOT NULL,
   declared_parts REAL NOT NULL,
+  session_token TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL,
   note TEXT,
   actor TEXT,
@@ -131,9 +132,27 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """旧库平滑升级：补列、补唯一索引，幂等执行。"""
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(shard_session)").fetchall()}
+    if "session_token" not in cols:
+        conn.execute("ALTER TABLE shard_session ADD COLUMN session_token TEXT NOT NULL DEFAULT ''")
+    # 出站票主行互斥：同一合并对象只允许一张票、签发号不得重复
+    for index_sql in (
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_outbound_merge ON outbound_sign(merge_no)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_outbound_sign_no ON outbound_sign(sign_no)",
+    ):
+        try:
+            conn.execute(index_sql)
+        except sqlite3.IntegrityError:
+            # 存量库若已存在重复主行，保留数据并跳过索引，运行期互斥锁仍兜底
+            pass
+
+
 def ensure_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         conn.commit()
 
 

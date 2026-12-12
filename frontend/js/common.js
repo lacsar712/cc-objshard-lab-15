@@ -74,6 +74,43 @@ window.OS = {
       '<div class="chip ' + (item.ok ? "ok" : "warn") + '">' + item.title + (item.ok ? " 可继续" : " 阻断") + "</div> <span class=\"muted\">" + item.detail + "</span><br/>"
     ).join("");
   },
+  // 三项齐套聚合门禁：四张页面共用同一接口、同一缺项明细，可签/拒签严格互斥
+  async renderCredentialGate(el, ref) {
+    if (!el) return;
+    try {
+      const url = "/api/gate/credentials" + (ref ? ("?ref=" + encodeURIComponent(ref)) : "");
+      const gate = await this.get(url);
+      const objects = gate.objects || [];
+      if (!objects.length) {
+        el.innerHTML = '<p class="muted">当前无对象记录</p>';
+        return;
+      }
+      el.innerHTML = objects.map((obj) => {
+        const head = obj.ready
+          ? '<span class="chip ok">可签发</span>'
+          : '<span class="chip warn">拒签阻断</span>';
+        const creds = (obj.missing_codes || []).length
+          ? ""
+          : '<span class="chip ok">令牌/摘要/合并三项齐套</span>';
+        const rows = ["令牌未齐", "摘要未齐", "合并未齐"].map((label) => {
+          const key = label;
+          const c = obj.credentials[key] || { ok: false, detail: "" };
+          return '<div class="chip ' + (c.ok ? "ok" : "warn") + '">' + label + (c.ok ? " 已齐" : " 缺项") +
+            '</div> <span class="muted">' + (c.detail || "") + "</span><br/>";
+        }).join("");
+        const miss = (obj.missing || []).map((m) => "<li>" + m.detail + "</li>").join("");
+        return '<div class="gate-object">' +
+          "<p>" + head + ' <strong>' + (obj.object_key || obj.session_no || "未知对象") + "</strong>" +
+          ' <span class="muted">会话 ' + (obj.session_no || "—") + " · 链 " + (obj.chain_no || "—") +
+          " · 合并 " + (obj.merge_no || "—") + "</span></p>" +
+          rows + creds +
+          (miss ? '<ul class="gate-missing">' + miss + "</ul>" : "") +
+          "</div>";
+      }).join("");
+    } catch (err) {
+      el.textContent = err.message || String(err);
+    }
+  },
   async get(url) {
     const r = await fetch(url, { credentials: "same-origin", headers: this.headers() });
     if (r.status === 401) { this.setToken(""); location.href = "/login"; throw new Error("未登录"); }
